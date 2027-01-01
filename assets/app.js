@@ -32,15 +32,14 @@ function intro(){
     el("button",{type:"button","class":"sec",text:"我不參與",onclick:function(){show([el("h1",{text:"謝謝你，可以關閉這個頁面了"}),el("p",{text:"系統沒有留下任何紀錄。"})]);}})])]);
 }
 function login(){
-  var pick=null,sure=false,s=el("input",{type:"text",id:"sid",autocomplete:"off",autocapitalize:"characters",spellcheck:"false",maxlength:"12",oninput:reset}),
-   b=el("button",{type:"submit",text:"下一步"}),k=el("div",{"class":"op"},["資管一A","車輛一A","機械一A"].map(function(t){return el("label",{},[el("input",{type:"radio",name:"cls",value:t,onchange:function(){pick=t;reset();}}),el("span",{text:t})]);}));
-  function reset(){sure=false;if(!busy)b.textContent="下一步";}
-  function free(){busy=false;b.disabled=false;b.textContent=sure?"確定無誤":"下一步";}
+  var pick=null,s=el("input",{type:"text",id:"sid",autocomplete:"off",autocapitalize:"characters",spellcheck:"false",maxlength:"12"}),
+   b=el("button",{type:"submit",text:"下一步"}),k=el("div",{"class":"op"},[["資訊相關","例如資訊管理、資訊工程"],["非資訊相關","其他科系"]].map(function(t){return el("label",{},[el("input",{type:"radio",name:"grp",value:t[0],onchange:function(){pick=t[0];}}),el("span",{text:t[0]+"（"+t[1]+"）"})]);}));
+  function free(){busy=false;b.disabled=false;b.textContent="下一步";}
   var f=el("form",{"class":"card",onsubmit:function(e){e.preventDefault();if(busy)return;
-    if(!pick||!s.value.trim()){err("請選班級，並輸入學號。");return;}
+    if(!pick||!s.value.trim()){err("請選擇資訊相關或非資訊相關，並輸入學號。");return;}
     busy=true;b.disabled=true;b.textContent="核對中…";
-    call("start",{cls:pick,sid:s.value,consent:true,sure:sure},err).then(function(r){if(!r.ok){sure=!!r.warn;free();err(r.msg);return;}free();F=r;confirmMe();},function(){free();err("連線失敗，請檢查網路後再按一次。");});}},
-   [el("fieldset",{},[el("legend",{text:"班級"}),k]),el("label",{"class":"f",for:"sid",text:"學號（1 個英文字母加 8 位數字）"}),s,el("div",{"class":"row"},[b])]);
+    call("start",{grp:pick,sid:s.value,consent:true},err).then(function(r){free();if(!r.ok){err(r.msg);return;}F=r;confirmMe();},function(){free();err("連線失敗，請檢查網路後再按一次。");});}},
+   [el("fieldset",{},[el("legend",{text:"你就讀的科系屬於"}),k]),el("label",{"class":"f",for:"sid",text:"學號（1 個英文字母加 8 位數字）"}),s,el("div",{"class":"row"},[b])]);
   show([el("h1",{text:"確認身分"}),f]);
 }
 function confirmMe(){
@@ -94,7 +93,7 @@ function admin(){
      el("div",{"class":"card"},[el("h2",{text:"問卷狀態："+(r.open?"開放中":"未開放")}),
       el("div",{style:"text-align:center"},[el("img",{src:"assets/qr.svg",width:"220",height:"220",alt:"問卷網址 QR Code"}),el("p",{text:"pjkuo.github.io/AI_HMCE"})]),
       el("div",{"class":"row"},[el("button",{type:"button","class":r.open?"sec":null,text:r.open?"關閉問卷":"開放問卷",onclick:function(){act(r.open?"close":"open");}})])]),
-     el("div",{"class":"card"},[el("h2",{text:"各班完成人數"}),el("table",{},[el("tr",{},["班級","完成","修課","比例"].map(function(h){return el("th",{text:h});}))].concat(r.cls.map(function(c){return el("tr",{},[c[0],c[1],c[2],c[2]?Math.round(c[1]/c[2]*100)+"%":"—"].map(function(x){return el("td",{text:String(x)});}));}))),el("div",{"class":"row"},[el("button",{type:"button","class":"sec",text:"更新人數",onclick:function(){act("status");}}),el("button",{type:"button",text:"產生統計與模擬參數",onclick:function(){act("report");}})]),el("p",{style:"margin-top:12px"},[el("a",{href:r.db,target:"_blank",rel:"noopener",text:"開啟研究資料庫"})])]));
+     el("div",{"class":"card"},[el("h2",{text:"完成人數"}),el("table",{},[el("tr",{},["類別","完成","修課","比例"].map(function(h){return el("th",{text:h});}))].concat(r.cls.map(function(c){return el("tr",{},[c[0],c[1],c[2],c[2]?Math.round(c[1]/c[2]*100)+"%":"—"].map(function(x){return el("td",{text:String(x)});}));}))),el("div",{"class":"row"},[el("button",{type:"button","class":"sec",text:"更新人數",onclick:function(){act("status");}}),el("button",{type:"button",text:"產生統計與模擬參數",onclick:function(){act("report");}})]),el("p",{style:"margin-top:12px"},[el("a",{href:r.db,target:"_blank",rel:"noopener",text:"開啟研究資料庫"})])]));
   }
 }
 })();
