@@ -32,15 +32,15 @@ function intro(){
     el("button",{type:"button","class":"sec",text:"我不參與",onclick:function(){show([el("h1",{text:"謝謝你，可以關閉這個頁面了"}),el("p",{text:"系統沒有留下任何紀錄。"})]);}})])]);
 }
 function login(){
-  var pick=null,sure=false,s=el("input",{type:"text",id:"sid",autocomplete:"off",autocapitalize:"characters",spellcheck:"false",maxlength:"12",oninput:reset}),c=el("input",{type:"text",id:"code",inputmode:"numeric",autocomplete:"off",maxlength:"8"}),
+  var pick=null,sure=false,s=el("input",{type:"text",id:"sid",autocomplete:"off",autocapitalize:"characters",spellcheck:"false",maxlength:"12",oninput:reset}),
    b=el("button",{type:"submit",text:"下一步"}),k=el("div",{"class":"op"},["資管一A","車輛一A","機械一A"].map(function(t){return el("label",{},[el("input",{type:"radio",name:"cls",value:t,onchange:function(){pick=t;reset();}}),el("span",{text:t})]);}));
   function reset(){sure=false;if(!busy)b.textContent="下一步";}
   function free(){busy=false;b.disabled=false;b.textContent=sure?"確定無誤":"下一步";}
   var f=el("form",{"class":"card",onsubmit:function(e){e.preventDefault();if(busy)return;
-    if(!pick||!s.value.trim()||!c.value.trim()){err("請選班級，並輸入學號和場次碼。");return;}
+    if(!pick||!s.value.trim()){err("請選班級，並輸入學號。");return;}
     busy=true;b.disabled=true;b.textContent="核對中…";
-    call("start",{cls:pick,sid:s.value,code:c.value,consent:true,sure:sure},err).then(function(r){if(!r.ok){sure=!!r.warn;free();err(r.msg);return;}free();F=r;confirmMe();},function(){free();err("連線失敗，請檢查網路後再按一次。");});}},
-   [el("fieldset",{},[el("legend",{text:"班級"}),k]),el("label",{"class":"f",for:"sid",text:"學號（1 個英文字母加 8 位數字）"}),s,el("label",{"class":"f",for:"code",text:"場次碼（教室螢幕上的 6 位數字）"}),c,el("div",{"class":"row"},[b])]);
+    call("start",{cls:pick,sid:s.value,consent:true,sure:sure},err).then(function(r){if(!r.ok){sure=!!r.warn;free();err(r.msg);return;}free();F=r;confirmMe();},function(){free();err("連線失敗，請檢查網路後再按一次。");});}},
+   [el("fieldset",{},[el("legend",{text:"班級"}),k]),el("label",{"class":"f",for:"sid",text:"學號（1 個英文字母加 8 位數字）"}),s,el("div",{"class":"row"},[b])]);
   show([el("h1",{text:"確認身分"}),f]);
 }
 function confirmMe(){
@@ -84,21 +84,16 @@ function send(b){
 
 /* ---------- 教師頁 ---------- */
 function admin(){
-  var key="",box=el("div",{}),k=el("input",{type:"password",id:"k",autocomplete:"off"}),timer=null,end=0;
+  var key="",box=el("div",{}),k=el("input",{type:"password",id:"k",autocomplete:"off"});
   show([el("h1",{text:"AI-HMCE 教師頁"}),el("form",{"class":"card",id:"lg",onsubmit:function(e){e.preventDefault();key=k.value.trim();act("status");}},[el("label",{"class":"f",for:"k",text:"教師金鑰"}),k,el("p",{"class":"mut",text:"金鑰在 Apps Script 執行 showInfo() 後的執行紀錄中。"}),el("div",{"class":"row"},[el("button",{type:"submit",text:"登入"})])]),box]);
-  function act(a,m){note("處理中…");return call("admin",{key:key,act:a,min:m}).then(function(r){if(!r.ok){note(r.msg,true);return;}if(r.cls)draw(r);if(r.msg)note(r.msg);},function(){note("連線失敗，請再試一次。",true);});}
+  function act(a){note("處理中…");return call("admin",{key:key,act:a}).then(function(r){if(!r.ok){note(r.msg,true);return;}if(r.cls)draw(r);if(r.msg)note(r.msg);},function(){note("連線失敗，請再試一次。",true);});}
   function note(m,bad){var o=document.getElementById("nt");if(!o){o=el("div",{id:"nt",role:"status"});box.parentNode.appendChild(o);}o.className=bad?"err":"card";o.textContent=m;}
   function draw(r){
     document.getElementById("lg").hidden=true;var o=document.getElementById("nt");if(o)o.remove();
-    var m=el("input",{type:"number",id:"m",min:"5",max:"180",value:"40"}),left=el("p",{style:"text-align:center"});
-    clearInterval(timer);end=Date.now()+r.left*1000;
-    function t(){var z=Math.max(0,Math.round((end-Date.now())/1000));left.textContent=z?"剩餘 "+Math.floor(z/60)+" 分 "+("0"+z%60).slice(-2)+" 秒":"場次已到期";}
-    if(r.code){t();timer=setInterval(t,1000);}
     box.replaceChildren(
-     el("div",{"class":"card"},[el("h2",{text:"場次碼"}),el("div",{"class":"big",text:r.code||"未開放"}),r.code?left:null,
-      r.code?el("div",{style:"text-align:center"},[el("img",{src:"assets/qr.svg",width:"200",height:"200",alt:"問卷網址 QR Code"}),el("p",{text:"pjkuo.github.io/AI_HMCE"})]):null,
-      el("label",{"class":"f",for:"m",text:"開放分鐘數"}),m,
-      el("div",{"class":"row"},[el("button",{type:"button",text:r.code?"換新場次碼":"開放場次",onclick:function(){act("open",m.value);}}),el("button",{type:"button","class":"sec",text:"關閉場次",onclick:function(){act("close");}})])]),
+     el("div",{"class":"card"},[el("h2",{text:"問卷狀態："+(r.open?"開放中":"未開放")}),
+      el("div",{style:"text-align:center"},[el("img",{src:"assets/qr.svg",width:"220",height:"220",alt:"問卷網址 QR Code"}),el("p",{text:"pjkuo.github.io/AI_HMCE"})]),
+      el("div",{"class":"row"},[el("button",{type:"button","class":r.open?"sec":null,text:r.open?"關閉問卷":"開放問卷",onclick:function(){act(r.open?"close":"open");}})])]),
      el("div",{"class":"card"},[el("h2",{text:"各班完成人數"}),el("table",{},[el("tr",{},["班級","完成","修課","比例"].map(function(h){return el("th",{text:h});}))].concat(r.cls.map(function(c){return el("tr",{},[c[0],c[1],c[2],c[2]?Math.round(c[1]/c[2]*100)+"%":"—"].map(function(x){return el("td",{text:String(x)});}));}))),el("div",{"class":"row"},[el("button",{type:"button","class":"sec",text:"更新人數",onclick:function(){act("status");}}),el("button",{type:"button",text:"產生統計與模擬參數",onclick:function(){act("report");}})]),el("p",{style:"margin-top:12px"},[el("a",{href:r.db,target:"_blank",rel:"noopener",text:"開啟研究資料庫"})])]));
   }
 }
