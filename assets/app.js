@@ -14,7 +14,9 @@ function call(fn,arg,note){var n=0,gap=[1500,3000,6000,10000,15000,20000];
 if(!/^(https:|\/)/.test(API||"")){show([el("h1",{text:"問卷準備中"}),el("p",{text:"系統尚未開放，請等老師通知。"})]);return;}
 if(MODE==="admin"){admin();return;}
 
-var S={ans:[],perf:[],cov:[],time:{pages:[],perf:[]},blur:0},F=null,busy=false,active=false,mark=0,acc=0;
+var S=null,F=null,busy=false,active=false,mark=0,acc=0;
+function foot(h){var f=document.querySelector("footer");if(f)f.hidden=h;}
+function fresh(){S={ans:[],perf:[],cov:[],time:[],blur:0};}
 function tick(){if(mark){acc+=performance.now()-mark;}mark=document.hidden?0:performance.now();}
 function startClock(){acc=0;mark=performance.now();}
 function stopClock(){tick();mark=0;return Math.round(acc/100)/10;}
@@ -22,61 +24,47 @@ document.addEventListener("visibilitychange",function(){if(!active)return;if(doc
 window.addEventListener("beforeunload",function(e){if(active){e.preventDefault();e.returnValue="";}});
 
 intro();
+/* 第 1 頁：說明、同意與登入合併 */
 function intro(){
-  var c=el("input",{type:"checkbox",id:"ag"});
-  show([el("h1",{text:TITLE}),
-   el("div",{"class":"card"},[el("p",{text:"這份問卷想了解你在專題中如何自己思考、監督 AI、替 AI 訂規則。共 28 題自評、9 題情境題、4 題背景題，約 10 分鐘。"}),
-    el("ul",{},["不計入成績。填或不填都不影響你的權益。","學號只轉成無法還原的代碼，用來擋重複填答。你的答案不會和學號存在一起。","系統會記錄各頁作答時間與離開頁面次數，只用來判斷資料品質。","作答中可以直接關閉頁面退出，未送出的答案不會儲存。","每人只填這一次。因為是匿名資料，送出後無法找出並刪除你的答案。"].map(function(t){return el("li",{text:t});})),
+  fresh();var pick=null,c=el("input",{type:"checkbox",id:"ag"}),s=el("input",{type:"text",id:"sid",autocomplete:"off",autocapitalize:"characters",spellcheck:"false",maxlength:"12",placeholder:"例如 B11500000"}),
+   b=el("button",{type:"submit",text:"開始作答"}),k=el("div",{"class":"op two"},[["資訊相關","資管、資工等"],["非資訊相關","其他科系"]].map(function(t){return el("label",{},[el("input",{type:"radio",name:"grp",value:t[0],onchange:function(){pick=t[0];}}),el("span",{text:t[0]+"（"+t[1]+"）"})]);}));
+  function free(){busy=false;b.disabled=false;b.textContent="開始作答";}
+  show([el("h1",{text:TITLE}),el("form",{onsubmit:function(e){e.preventDefault();if(busy)return;
+    if(!pick||!s.value.trim()){err("請選擇科系類別，並輸入學號。");return;}
+    if(!c.checked){err("請先勾選同意。不想參與的話，直接關閉頁面即可。");return;}
+    busy=true;b.disabled=true;b.textContent="準備題目中…";
+    call("start",{v:3,grp:pick,sid:s.value,consent:true},err).then(function(r){free();if(!r.ok){err(r.msg);return;}F=r;active=true;foot(true);page(0);},function(){free();err("連線失敗，請檢查網路後再按一次。");});}},[
+   el("div",{"class":"card"},[el("p",{},[el("b",{text:"只有 3 頁，約 3–5 分鐘。"}),"想了解你做專題時如何與 AI 分工。沒有標準答案，照實回答就好。"]),
+    el("ul",{},["自願參加，不計成績；中途關閉頁面就是退出，答案不會儲存。","學號只轉成無法還原的代碼，用來擋重複填答，不會和答案存在一起。","系統會記錄作答時間與離開頁面次數，只用來判斷資料品質。","每人填一次。因為匿名，送出後無法找出並刪除你的答案。"].map(function(t){return el("li",{text:t});}))]),
+   el("div",{"class":"card"},[el("fieldset",{},[el("legend",{text:"你就讀的科系屬於"}),k]),el("label",{"class":"f",for:"sid",text:"你自己的學號"}),s,
     el("label",{"class":"chk",for:"ag"},[c,el("span",{text:"我已閱讀以上說明，自願參與，並同意資料用於研究。"})])]),
-   el("div",{"class":"row"},[el("button",{type:"button",text:"同意並開始",onclick:function(){if(!c.checked){err("請先勾選同意。不想參與的話，直接關閉頁面即可。");return;}login();}}),
-    el("button",{type:"button","class":"sec",text:"我不參與",onclick:function(){show([el("h1",{text:"謝謝你，可以關閉這個頁面了"}),el("p",{text:"系統沒有留下任何紀錄。"})]);}})])]);
+   el("div",{"class":"row"},[b])])]);
 }
-function login(){
-  var pick=null,s=el("input",{type:"text",id:"sid",autocomplete:"off",autocapitalize:"characters",spellcheck:"false",maxlength:"12"}),
-   b=el("button",{type:"submit",text:"下一步"}),k=el("div",{"class":"op"},[["資訊相關","例如資訊管理、資訊工程"],["非資訊相關","其他科系"]].map(function(t){return el("label",{},[el("input",{type:"radio",name:"grp",value:t[0],onchange:function(){pick=t[0];}}),el("span",{text:t[0]+"（"+t[1]+"）"})]);}));
-  function free(){busy=false;b.disabled=false;b.textContent="下一步";}
-  var f=el("form",{"class":"card",onsubmit:function(e){e.preventDefault();if(busy)return;
-    if(!pick||!s.value.trim()){err("請選擇資訊相關或非資訊相關，並輸入學號。");return;}
-    busy=true;b.disabled=true;b.textContent="核對中…";
-    call("start",{grp:pick,sid:s.value,consent:true},err).then(function(r){free();if(!r.ok){err(r.msg);return;}F=r;confirmMe();},function(){free();err("連線失敗，請檢查網路後再按一次。");});}},
-   [el("fieldset",{},[el("legend",{text:"你就讀的科系屬於"}),k]),el("label",{"class":"f",for:"sid",text:"學號（1 個英文字母加 8 位數字）"}),s,el("div",{"class":"row"},[b])]);
-  show([el("h1",{text:"確認身分"}),f]);
-}
-function confirmMe(){
-  show([el("h1",{text:"這是你嗎？"}),el("div",{"class":"card"},[el("h2",{text:F.who}),el("p",{text:"請只用自己的學號作答。"})]),
-   el("div",{"class":"row"},[el("button",{type:"button",text:"是，開始作答",onclick:guide}),el("button",{type:"button","class":"sec",text:"不是，重新輸入",onclick:function(){var t=F.token;F=null;call("cancel",{token:t}).catch(function(){});login();}})])]);
-}
-function guide(){
-  show([el("h1",{text:"作答前，先看三件事"}),el("div",{"class":"card"},[el("ul",{},["請回想這學期做專題的實際情況。沒有標準答案，分數低也沒關係。","1 到 10 分：1 是完全不符合，10 是完全符合。","按「下一頁」後就不能回頭修改。請自己作答，不要問同學或 AI。"].map(function(t){return el("li",{text:t});}))]),
-   el("div",{"class":"row"},[el("button",{type:"button",text:"開始",onclick:function(){active=true;scalePage(0);}})])]);
-}
-function bar(k){var n=F.form.pages.length+F.form.perf.length+1;return [el("p",{"class":"mut",text:"第 "+(k+1)+" 頁，共 "+n+" 頁"}),el("div",{"class":"bar",role:"progressbar","aria-valuemin":"0","aria-valuemax":String(n),"aria-valuenow":String(k),"aria-label":"作答進度"},[el("i",{style:"width:"+Math.round(k/n*100)+"%"})])];}
 function q(t,name,opts,val,set){
   var c,sc=!opts,list=opts||[1,2,3,4,5,6,7,8,9,10],g=el("div",{"class":sc?"sc":"op"},list.map(function(o,i){var v=sc?o:i;
     var r=el("input",{type:"radio",name:name,value:String(v),"aria-label":sc?String(o)+" 分":null,onchange:function(){set(v);c.classList.remove("miss");}});if(val===v)r.checked=true;
     return el("label",{},[r,el("span",{text:String(o)})]);}));
-  c=el("div",{"class":"card"},[el("fieldset",{},[el("legend",{text:t}),g,sc?el("div",{"class":"ends"},[el("span",{text:"1 完全不符合"}),el("span",{text:"10 完全符合"})]):null])]);return c;
+  c=el("div",{"class":"card q"},[el("fieldset",{},[el("legend",{text:t}),g,sc?el("div",{"class":"ends"},[el("span",{text:"1 完全不符合"}),el("span",{text:"10 完全符合"})]):null])]);return c;
 }
-function check(cards,vals){var m=[];cards.forEach(function(c,i){var x=vals[i]==null;c.classList.toggle("miss",x);if(x)m.push(i+1);});
+function check(cards,vals){var m=[];cards.forEach(function(c,i){var x=vals[i]()==null;c.classList.toggle("miss",x);if(x)m.push(i+1);});
   if(m.length){err("還有 "+m.length+" 題沒作答：第 "+m.join("、")+" 題。");cards[m[0]-1].scrollIntoView({block:"center"});cards[m[0]-1].querySelector("input").focus({preventScroll:true});return false;}return true;}
-function scalePage(k){
-  var P=F.form.pages[k],v=S.ans[k]=S.ans[k]||P.map(function(){return null;});
-  var cs=P.map(function(t,i){return q((i+1)+". "+t,"a"+k+"_"+i,null,v[i],function(x){v[i]=x;});});
-  show([el("h2",{text:"自評題"})].concat(bar(k),cs,[el("div",{"class":"row"},[el("button",{type:"button",text:"下一頁",onclick:function(){if(!check(cs,v))return;S.time.pages[k]=stopClock();k+1<F.form.pages.length?scalePage(k+1):perfPage(0);}})])]));startClock();
-}
-function perfPage(k){
-  var P=F.form.perf[k],v=[S.perf[k]==null?null:S.perf[k]],c=q(P.t,"p"+k,P.o,v[0],function(x){v[0]=S.perf[k]=x;});
-  show([el("h2",{text:"情境題 "+(k+1)+"／"+F.form.perf.length})].concat(bar(F.form.pages.length+k),[c,el("p",{"class":"mut",text:"選一個最適當的答案。"}),el("div",{"class":"row"},[el("button",{type:"button",text:"下一題",onclick:function(){if(!check([c],v))return;S.time.perf[k]=stopClock();k+1<F.form.perf.length?perfPage(k+1):covPage();}})])]));startClock();
-}
-function covPage(){
-  var C=F.form.cov,v=S.cov=S.cov.length?S.cov:C.map(function(){return null;});
-  var cs=C.map(function(c,i){return q((i+1)+". "+c.t,"c"+i,c.o,v[i],function(x){v[i]=x;});}),b=el("button",{type:"button",text:"送出問卷",onclick:function(){if(busy||!check(cs,v))return;send(b);}});
-  show([el("h2",{text:"最後 4 題"})].concat(bar(F.form.pages.length+F.form.perf.length),cs,[el("div",{"class":"row"},[b])]));
+/* 一種人機協作模式一頁：4 題自評＋1 題情境；最後一頁加 2 題背景 */
+function page(k){
+  var P=F.form.pages[k],N=F.form.pages.length,last=k===N-1,v=S.ans[k]=P.q.map(function(){return null;}),cs=[],gs=[];
+  function add(t,name,o,set,get){cs.push(q((cs.length+1)+". "+t,name,o,null,set));gs.push(get);}
+  P.q.forEach(function(t,i){add(t,"a"+i,null,function(x){v[i]=x;},function(){return v[i];});});
+  add(P.s.t,"s",P.s.o,function(x){S.perf[k]=x;},function(){return S.perf[k];});
+  if(last)F.form.cov.forEach(function(c,i){add(c.t,"c"+i,c.o,function(x){S.cov[i]=x;},function(){return S.cov[i];});});
+  var b=el("button",{type:"button",text:last?"送出問卷":"下一頁",onclick:function(){if(busy||!check(cs,gs))return;if(last){if(S.time[k]==null)S.time[k]=stopClock();send(b);}else{S.time[k]=stopClock();page(k+1);}}});
+  show([el("p",{"class":"mut",text:"第 "+(k+1)+" 頁，共 "+N+" 頁　·　"+P.m[0]}),el("div",{"class":"bar",role:"progressbar","aria-valuemin":"0","aria-valuemax":String(N),"aria-valuenow":String(k+1),"aria-label":"作答進度"},[el("i",{style:"width:"+Math.round((k+1)/N*100)+"%"})]),
+   el("h2",{text:P.m[1]}),el("p",{text:P.m[2]+(k?"":"按「下一頁」後不能回頭修改，請自己作答，不要問同學或 AI。")}),
+   k?null:el("p",{"class":"mut"},[F.who+"　",el("button",{type:"button","class":"link",text:"不是我，重新輸入",onclick:function(){var t=F.token;F=null;active=false;mark=0;call("cancel",{token:t}).catch(function(){});foot(false);intro();}})])].filter(Boolean).concat(cs,[el("div",{"class":"row"},[b])]));
+  startClock();
 }
 function send(b){
   busy=true;b.disabled=true;b.textContent="送出中…";
   call("submit",{token:F.token,ans:S.ans,perf:S.perf,cov:S.cov,time:S.time,blur:S.blur},err).then(function(r){busy=false;
-    if(!r.ok){b.disabled=false;b.textContent="再送一次";err(r.msg);return;}active=false;F=null;S=null;
+    if(!r.ok){b.disabled=false;b.textContent="再送一次";err(r.msg);return;}active=false;F=null;foot(false);
     show([el("h1",{text:"已收到，謝謝你"}),el("div",{"class":"card"},[el("p",{text:"作答已完成，可以關閉頁面。題目還會給其他同學使用，請先不要討論答案。"})])]);
   },function(){busy=false;b.disabled=false;b.textContent="再送一次";err("還沒送出。你的答案仍在這個頁面，請不要關閉，檢查網路後再按一次。");});
 }
